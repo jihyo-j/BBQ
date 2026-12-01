@@ -1,0 +1,17 @@
+dataset,method_key,target_recall,reachable,parameter,parameter_value,measured_recall_at_10,pages_per_query,qps
+msmarco_te3small1536,adcbq,0.98,True,efSearch,64,0.987207,64.4512,2892.45
+msmarco_te3small1536,turboquant,0.98,True,efSearch,64,0.9865050167,120.0,1886.439299
+msmarco_te3small1536,diskann_rabitq,0.98,True,Lsearch,80,0.9829000000000002,184.413378,197.51999999999998
+msmarco_te3small1536,diskann_classic,0.98,True,Lsearch,80,0.9840000000000001,184.184615,172.85333333333332
+msmarco_qwen1024,adcbq,0.98,True,efSearch,88,0.981104,45.525694371864546,2126.77
+msmarco_qwen1024,turboquant,0.98,True,efSearch,80,0.981054,60.0,1726.482982
+msmarco_qwen1024,diskann_rabitq,0.98,True,Lsearch,128,0.980207,277.829431,114.85666666666667
+msmarco_qwen1024,diskann_classic,0.98,True,Lsearch,144,0.980374,309.876254,109.25999999999999
+msmarco_te3small1536,adcbq,0.99,True,efSearch,88,0.990217,67.6322,2322.84
+msmarco_te3small1536,turboquant,0.99,True,efSearch,96,0.9914046823,120.0,1522.822444
+msmarco_te3small1536,diskann_rabitq,0.99,True,Lsearch,160,0.9899999999999999,342.383612,91.93333333333334
+msmarco_te3small1536,diskann_classic,0.99,True,Lsearch,176,0.9902000000000001,373.876589,88.22333333333334
+msmarco_qwen1024,adcbq,0.99,True,efSearch,192,0.990084,53.35207527696488,1418.62
+msmarco_qwen1024,turboquant,0.99,True,efSearch,224,0.990669,60.0,866.7114664
+msmarco_qwen1024,diskann_rabitq,0.99,True,Lsearch,384,0.991391,786.1979930000001,41.03333333333333
+msmarco_qwen1024,diskann_classic,0.99,True,Lsearch,384,0.990525,786.83311,43.26

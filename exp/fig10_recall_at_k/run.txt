@@ -1,0 +1,5 @@
+exp/data_prep/prepare.py
+run_msmarco_quora_qwen1024_recall_k30_50_100_t1.py
+run_nq_inmemory_fp_hnsw_recall_k30_50_100_t1.py
+faiss_fp_hnsw_resident_from_binary_graph.cpp   (compiled via run_adcbq_vs_fp_hnsw_fullvec_ram.compile_binaries)
+plot/regen.sh

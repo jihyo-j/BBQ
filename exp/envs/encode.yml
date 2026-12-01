@@ -1,0 +1,18 @@
+# Encoders of exp/data_prep (BGE-M3, Qwen3-Embedding, E5-Mistral via Hugging Face; OpenAI text-embedding-3 via the API).
+#   conda env create -f exp/envs/encode.yml && conda activate encode
+name: encode
+channels:
+  - conda-forge
+dependencies:
+  - python=3.11
+  - pip
+  - numpy
+  - h5py
+  - pip:
+      - torch>=2.3
+      - transformers>=4.51       # Qwen3-Embedding needs >= 4.51
+      - datasets>=2.19           # BEIR from the Hugging Face hub
+      - openai>=1.30
+      - tiktoken
+      - scikit-learn             # ANN-Benchmarks split of the ada-002 DBpedia set
+      - faiss-cpu                # reads Pyserini's ada-002 index

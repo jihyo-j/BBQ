@@ -1,0 +1,33 @@
+dataset,method,config,component,bytes,mib,pct_of_bbq_index,where,source
+msmarco_qwen1024,BBQ,-,1-bit codes + HNSW graph (.faiss),336166998,320.6,100.0,DRAM (100%+) or SSD-paged (<100%),msmarco_qwen1024/budget_plan.json anchor_bytes
+msmarco_qwen1024,BBQ,-,1-bit codes only,128000000,122.1,38.1,DRAM in codes-in-DRAM layouts,summary.csv accounted_breakdown codes=
+msmarco_qwen1024,DiskANN,"PQ128, R=24, L=200",PQ128 codes + pivots,129057316,123.1,38.4,DRAM,msmarco_qwen1024/diskann/build_manifest.json
+msmarco_qwen1024,DiskANN,"PQ128, R=24, L=200",disk index (FP32 vectors + adjacency),8192004096,7812.5,2436.9,SSD,msmarco_qwen1024/diskann/build_manifest.json
+msmarco_qwen1024,SPANN,head ratio 0.05,head index (PQ128 head codes + BKT + RNG graph),29604340,28.2,8.8,DRAM,msmarco_qwen1024/spann/head005/build_manifest.json
+msmarco_qwen1024,SPANN,head ratio 0.05,full index (head + postings),933712536,890.5,277.8,SSD (postings) + DRAM (head),msmarco_qwen1024/spann/head005/build_manifest.json
+msmarco_qwen1024,SPANN,head ratio 0.1,head index (PQ128 head codes + BKT + RNG graph),29501718,28.1,8.8,DRAM,msmarco_qwen1024/spann/head010/build_manifest.json
+msmarco_qwen1024,SPANN,head ratio 0.1,full index (head + postings),934044721,890.8,277.9,SSD (postings) + DRAM (head),msmarco_qwen1024/spann/head010/build_manifest.json
+msmarco_qwen1024,SPANN,head ratio 0.2,head index (PQ128 head codes + BKT + RNG graph),48536847,46.3,14.4,DRAM,msmarco_qwen1024/spann/head020/build_manifest.json
+msmarco_qwen1024,SPANN,head ratio 0.2,full index (head + postings),893601298,852.2,265.8,SSD (postings) + DRAM (head),msmarco_qwen1024/spann/head020/build_manifest.json
+msmarco_qwen1024,SPANN,head ratio 0.4,head index (PQ128 head codes + BKT + RNG graph),65504388,62.5,19.5,DRAM,msmarco_qwen1024/spann/head040/build_manifest.json
+msmarco_qwen1024,SPANN,head ratio 0.4,full index (head + postings),818154191,780.3,243.4,SSD (postings) + DRAM (head),msmarco_qwen1024/spann/head040/build_manifest.json
+msmarco_qwen1024,RaBitQ-SSD,"B9, C=977, memdim 1024",in-DRAM index (1-bit code prefix + IVF lists + centroids),154059359,146.9,45.8,DRAM,msmarco_qwen1024/rabitq_ssd/memdim1024/summary.json
+msmarco_qwen1024,RaBitQ-SSD,"B9, C=977, memdim 1024",SSD file (rest of the 1-bit code + 8 extra bits),1366683648,1303.4,406.5,SSD,msmarco_qwen1024/rabitq_ssd/memdim1024/summary.json
+msmarco_qwen1024,RaBitQ-SSD,"B9, C=977, memdim 256",in-DRAM index (1-bit code prefix + IVF lists + centroids),56655455,54.0,16.9,DRAM,msmarco_qwen1024/rabitq_ssd/memdim256/summary.json
+msmarco_qwen1024,RaBitQ-SSD,"B9, C=977, memdim 256",SSD file (rest of the 1-bit code + 8 extra bits),1366683648,1303.4,406.5,SSD,msmarco_qwen1024/rabitq_ssd/memdim256/summary.json
+msmarco_qwen1024,RaBitQ-SSD,"B9, C=977, memdim 448",in-DRAM index (1-bit code prefix + IVF lists + centroids),81034719,77.3,24.1,DRAM,msmarco_qwen1024/rabitq_ssd/memdim448/summary.json
+msmarco_qwen1024,RaBitQ-SSD,"B9, C=977, memdim 448",SSD file (rest of the 1-bit code + 8 extra bits),1366712320,1303.4,406.6,SSD,msmarco_qwen1024/rabitq_ssd/memdim448/summary.json
+msmarco_qwen1024,RaBitQ-SSD,"B9, C=977, memdim 512",in-DRAM index (1-bit code prefix + IVF lists + centroids),89123423,85.0,26.5,DRAM,msmarco_qwen1024/rabitq_ssd/memdim512/summary.json
+msmarco_qwen1024,RaBitQ-SSD,"B9, C=977, memdim 512",SSD file (rest of the 1-bit code + 8 extra bits),1366683648,1303.4,406.5,SSD,msmarco_qwen1024/rabitq_ssd/memdim512/summary.json
+nq_qwen06_1024,BBQ,-,1-bit codes + HNSW graph (.faiss),336166998,320.6,100.0,DRAM (100%+) or SSD-paged (<100%),nq_qwen06_1024/budget_plan.json anchor_bytes
+nq_qwen06_1024,BBQ,-,1-bit codes only,128000000,122.1,38.1,DRAM in codes-in-DRAM layouts,summary.csv accounted_breakdown codes=
+nq_qwen06_1024,DiskANN,"PQ128, R=24, L=200",PQ128 codes + pivots,129057316,123.1,38.4,DRAM,nq_qwen06_1024/diskann/build_manifest.json
+nq_qwen06_1024,DiskANN,"PQ128, R=24, L=200",disk index (FP32 vectors + adjacency),8192004096,7812.5,2436.9,SSD,nq_qwen06_1024/diskann/build_manifest.json
+nq_qwen06_1024,SPANN,head ratio 0.05,head index (PQ128 head codes + BKT + RNG graph),29282019,27.9,8.7,DRAM,nq_qwen06_1024/spann/head005/build_manifest.json
+nq_qwen06_1024,SPANN,head ratio 0.05,full index (head + postings),946461950,902.6,281.5,SSD (postings) + DRAM (head),nq_qwen06_1024/spann/head005/build_manifest.json
+nq_qwen06_1024,SPANN,head ratio 0.1,head index (PQ128 head codes + BKT + RNG graph),29323021,28.0,8.7,DRAM,nq_qwen06_1024/spann/head010/build_manifest.json
+nq_qwen06_1024,SPANN,head ratio 0.1,full index (head + postings),946553489,902.7,281.6,SSD (postings) + DRAM (head),nq_qwen06_1024/spann/head010/build_manifest.json
+nq_qwen06_1024,SPANN,head ratio 0.2,head index (PQ128 head codes + BKT + RNG graph),48452950,46.2,14.4,DRAM,nq_qwen06_1024/spann/head020/build_manifest.json
+nq_qwen06_1024,SPANN,head ratio 0.2,full index (head + postings),901038914,859.3,268.0,SSD (postings) + DRAM (head),nq_qwen06_1024/spann/head020/build_manifest.json
+nq_qwen06_1024,SPANN,head ratio 0.4,head index (PQ128 head codes + BKT + RNG graph),65612936,62.6,19.5,DRAM,nq_qwen06_1024/spann/head040/build_manifest.json
+nq_qwen06_1024,SPANN,head ratio 0.4,full index (head + postings),828641565,790.3,246.5,SSD (postings) + DRAM (head),nq_qwen06_1024/spann/head040/build_manifest.json

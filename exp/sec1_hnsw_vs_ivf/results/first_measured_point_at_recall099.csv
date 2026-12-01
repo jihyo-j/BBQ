@@ -1,0 +1,3 @@
+method,parameter,parameter_value,recall_at_10,onebit_distance_evals_per_query,fp32_reranked_per_query
+HNSW,efSearch,192,0.990686,4079.66,192
+IVF,nprobe,384,0.991355,392078,4096

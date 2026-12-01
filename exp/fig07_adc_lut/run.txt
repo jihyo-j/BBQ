@@ -1,0 +1,4 @@
+exp/data_prep/prepare.py
+run_nq_quora_qwen1024_adcbq_lut_no_calibration_t1.py
+plot/regen.sh
+(panel (a): exp/sec2_3_analysis/run.sh, or remeasure_preserve.sh)

@@ -1,0 +1,6 @@
+exp/data_prep/prepare.py
+run_faiss_exact_matched_budget_compare.py --methods symbq1
+run_msmarco_qwen1024_recall_ablation_t1.py
+run_msmarco_qwen1024_equal_pool_qd_ablation_t1.py
+run_msmarco_qwen1024_calibration_analysis.py
+plot/regen.sh

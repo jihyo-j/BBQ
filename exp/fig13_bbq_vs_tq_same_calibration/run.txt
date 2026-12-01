@@ -1,0 +1,7 @@
+exp/data_prep/prepare.py
+run_turboquant_calibrated_target099_nq_optimized_t1.py   (wraps run_turboquant_calibrated_target099_main4_t1.py)
+run_msmarco_qwen1024_calibrated_adcbq_turboquant_optimized_t1.py   (wraps run_turboquant_calibrated_target099_main4_t1.py)
+combine_nq_msmarco_calibrated_adcbq_turboquant.py
+run_turboquant_calibrated_target099_main4_t1.py --method pq8m128
+plot_nq_qwen1024_calibrated_adcbq_vs_tq_t1.py --optimized-inline
+plot/regen.sh

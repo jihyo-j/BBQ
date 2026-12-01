@@ -1,0 +1,19 @@
+build/
+third_party/
+data/
+exp/experiment
+exp/verify
+exp/baselines/qdrant_tq_ffi/target/
+__pycache__/
+*.pyc
+*.faiss
+*.fbin
+*.ibin
+*.npy
+# figures are not committed: regen.sh / make plots draws them
+*.pdf
+!paper/paper.pdf
+exp/fig*/plot/*.png
+exp/include
+exp/baselines/qdrant
+exp/sec*/plot/**/*.png

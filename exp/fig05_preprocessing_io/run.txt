@@ -1,0 +1,16 @@
+exp/data_prep/prepare.py
+run_faiss_exact_matched_budget_compare.py
+run_qwen1024_all_quantizers_resident_rerank_pareto.py
+plot_qwen1024_native_resident_uring_batch_pareto_t1.py
+run_qwen1024_fixed_rerank_io_timing_t1.py
+run_qwen1024_rabitq_adaptive_io_timing_t1.py
+run_qwen1024_diskann_pq128_opq128_adaptive_t1.py
+run_query_preprocess_overhead_qwen1024.py
+run_nq_qwen1024_query_preprocess_t1.py
+run_turboquant_query_preprocess_qwen1024_t1.py
+adcbq_optimized/faiss_adcbq_hnsw --query-preprocess-only   (bbq/src/bbq_hnsw.cpp)
+plot_qwen1024_diskann_adaptive_compare_t1.py
+plot/regen.sh
+faiss_exact_matched_budget_compare.cpp       (compiled by run_faiss_exact_matched_budget_compare.py)
+faiss_hnsw_bq_budget_paged_codes.cpp         (compiled by run_faiss_hnsw_bq_budget_paged_codes.py)
+query_preprocess_overhead_qwen1024.cpp       (compiled by run_query_preprocess_overhead_qwen1024.py)

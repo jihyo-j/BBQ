@@ -1,0 +1,7 @@
+exp/data_prep/prepare.py
+run_faiss_hnsw_bq_budget_paged_codes.ensure_bbq_inputs   (graphs + aligned FP32 copies)
+run_adcbq_vs_fp_hnsw_fullvec_ram.py
+faiss_fp_hnsw_resident_from_binary_graph.cpp   (compiled by run_adcbq_vs_fp_hnsw_fullvec_ram.py)
+rerun_calibrated_adcbq_ssd_vs_fp_hnsw_ram_t1.py
+adcbq_optimized/faiss_adcbq_hnsw_calibrated + faiss_fp_hnsw_resident_from_binary_graph   (step 5 of run.sh: matched-recall profile, via rerun_calibrated_adcbq_ssd_vs_fp_hnsw_ram_t1.py command builders)
+plot/regen.sh

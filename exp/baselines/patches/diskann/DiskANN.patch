@@ -1,0 +1,444 @@
+diff --git a/apps/search_disk_index.cpp b/apps/search_disk_index.cpp
+index 6b0793db..87d51a87 100644
+--- a/apps/search_disk_index.cpp
++++ b/apps/search_disk_index.cpp
+@@ -47,6 +47,62 @@ void print_stats(std::string category, std::vector<float> percentiles, std::vect
+     diskann::cout << std::endl;
+ }
+ 
++void print_query_distribution(uint32_t search_l, const std::string &metric, diskann::QueryStats *stats,
++                              size_t query_num,
++                              const std::function<double(const diskann::QueryStats &)> &value_fn)
++{
++    std::vector<double> values(query_num);
++    double sum = 0.0;
++    for (size_t i = 0; i < query_num; ++i)
++    {
++        values[i] = value_fn(stats[i]);
++        sum += values[i];
++    }
++    std::sort(values.begin(), values.end());
++    auto percentile = [&values](double fraction) {
++        if (values.size() == 1)
++            return values[0];
++        const double position = fraction * static_cast<double>(values.size() - 1);
++        const size_t lower = static_cast<size_t>(std::floor(position));
++        const size_t upper = static_cast<size_t>(std::ceil(position));
++        const double weight = position - static_cast<double>(lower);
++        return values[lower] + weight * (values[upper] - values[lower]);
++    };
++    const auto old_precision = diskann::cout.precision();
++    diskann::cout.precision(6);
++    diskann::cout << "QUERY_STATS L=" << search_l << " metric=" << metric
++                  << " mean=" << (sum / static_cast<double>(query_num)) << " min=" << values.front()
++                  << " max=" << values.back() << " p95=" << percentile(0.95) << " p99=" << percentile(0.99)
++                  << std::endl;
++    diskann::cout.precision(old_precision);
++}
++
++void write_per_query_stats(const std::string &result_output_prefix, uint32_t search_l,
++                           diskann::QueryStats *stats, size_t query_num)
++{
++    const std::string path = result_output_prefix + "_" + std::to_string(search_l) + "_query_stats.csv";
++    std::ofstream out(path, std::ios::out | std::ios::trunc);
++    if (!out)
++    {
++        throw diskann::ANNException("Unable to open per-query stats output: " + path, -1, __FUNCSIG__, __FILE__,
++                                   __LINE__);
++    }
++    out << "query_id,Lsearch,latency_us,preprocess_us,io_us,cpu_us,graph_io_requests,graph_4k_pages,"
++           "reorder_io_requests,reorder_4k_pages,total_io_requests,total_4k_pages,hops,comparisons,cache_hits\n";
++    for (size_t i = 0; i < query_num; ++i)
++    {
++        const auto &s = stats[i];
++        const auto graph_requests = s.n_ios - s.n_reorder_ios;
++        const auto graph_pages = s.n_4k - s.n_reorder_4k;
++        const auto total_pages = s.n_4k + 2U * s.n_8k + 3U * s.n_12k;
++        out << i << ',' << search_l << ',' << s.total_us << ',' << s.preprocess_us << ',' << s.io_us << ',' << s.cpu_us << ','
++            << graph_requests << ',' << graph_pages << ',' << s.n_reorder_ios << ',' << s.n_reorder_4k << ','
++            << s.n_ios << ',' << total_pages << ',' << s.n_hops << ',' << s.n_cmps << ',' << s.n_cache_hits
++            << '\n';
++    }
++    diskann::cout << "Saved per-query I/O stats: " << path << std::endl;
++}
++
+ template <typename T, typename LabelT = uint32_t>
+ int search_disk_index(diskann::Metric &metric, const std::string &index_path_prefix,
+                       const std::string &result_output_prefix, const std::string &query_file, std::string &gt_file,
+@@ -179,7 +235,8 @@ int search_disk_index(diskann::Metric &metric, const std::string &index_path_pre
+     std::string recall_string = "Recall@" + std::to_string(recall_at);
+     diskann::cout << std::setw(6) << "L" << std::setw(12) << "Beamwidth" << std::setw(16) << "QPS" << std::setw(16)
+                   << "Mean Latency" << std::setw(16) << "99.9 Latency" << std::setw(16) << "Mean IOs" << std::setw(16)
+-                  << "Mean IO (us)" << std::setw(16) << "CPU (s)";
++                  << "Mean Rerank IOs" << std::setw(18) << "Mean Rerank 4K" << std::setw(16) << "Mean IO (us)"
++                  << std::setw(16) << "CPU (s)";
+     if (calc_recall_flag)
+     {
+         diskann::cout << std::setw(16) << recall_string << std::endl;
+@@ -267,6 +324,12 @@ int search_disk_index(diskann::Metric &metric, const std::string &index_path_pre
+         auto mean_ios = diskann::get_mean_stats<uint32_t>(stats, query_num,
+                                                           [](const diskann::QueryStats &stats) { return stats.n_ios; });
+ 
++        auto mean_reorder_ios = diskann::get_mean_stats<uint32_t>(
++            stats, query_num, [](const diskann::QueryStats &stats) { return stats.n_reorder_ios; });
++
++        auto mean_reorder_4k = diskann::get_mean_stats<uint32_t>(
++            stats, query_num, [](const diskann::QueryStats &stats) { return stats.n_reorder_4k; });
++
+         auto mean_cpuus = diskann::get_mean_stats<float>(stats, query_num,
+                                                          [](const diskann::QueryStats &stats) { return stats.cpu_us; });
+ 
+@@ -283,13 +346,39 @@ int search_disk_index(diskann::Metric &metric, const std::string &index_path_pre
+ 
+         diskann::cout << std::setw(6) << L << std::setw(12) << optimized_beamwidth << std::setw(16) << qps
+                       << std::setw(16) << mean_latency << std::setw(16) << latency_999 << std::setw(16) << mean_ios
+-                      << std::setw(16) << mean_io_us << std::setw(16) << mean_cpuus;
++                      << std::setw(16) << mean_reorder_ios << std::setw(18) << mean_reorder_4k << std::setw(16)
++                      << mean_io_us << std::setw(16) << mean_cpuus;
+         if (calc_recall_flag)
+         {
+             diskann::cout << std::setw(16) << recall << std::endl;
+         }
+         else
+             diskann::cout << std::endl;
++
++        // Machine-readable per-query distributions. These make the fixed FP
++        // rerank amount and the variable graph/O_DIRECT read work auditable,
++        // rather than retaining only the historical averages in the table.
++        print_query_distribution(L, "fp_vectors", stats, query_num,
++                                 [](const diskann::QueryStats &s) { return s.n_reorder_ios; });
++        print_query_distribution(L, "fp_4k_pages", stats, query_num,
++                                 [](const diskann::QueryStats &s) { return s.n_reorder_4k; });
++        print_query_distribution(L, "graph_io_requests", stats, query_num,
++                                 [](const diskann::QueryStats &s) { return s.n_ios - s.n_reorder_ios; });
++        print_query_distribution(L, "graph_4k_pages", stats, query_num, [](const diskann::QueryStats &s) {
++            return s.n_4k - s.n_reorder_4k;
++        });
++        print_query_distribution(L, "total_io_requests", stats, query_num,
++                                 [](const diskann::QueryStats &s) { return s.n_ios; });
++        print_query_distribution(L, "total_4k_pages", stats, query_num, [](const diskann::QueryStats &s) {
++            return s.n_4k + 2.0 * s.n_8k + 3.0 * s.n_12k;
++        });
++        print_query_distribution(L, "latency_us", stats, query_num,
++                                 [](const diskann::QueryStats &s) { return s.total_us; });
++        print_query_distribution(L, "preprocess_us", stats, query_num,
++                                 [](const diskann::QueryStats &s) { return s.preprocess_us; });
++        print_query_distribution(L, "io_us", stats, query_num,
++                                 [](const diskann::QueryStats &s) { return s.io_us; });
++        write_per_query_stats(result_output_prefix, L, stats, query_num);
+         delete[] stats;
+     }
+ 
+@@ -496,4 +585,4 @@ int main(int argc, char **argv)
+         diskann::cerr << "Index search failed." << std::endl;
+         return -1;
+     }
+-}
+\ No newline at end of file
++}
+diff --git a/apps/utils/generate_pq.cpp b/apps/utils/generate_pq.cpp
+index a881b110..f0151a9a 100644
+--- a/apps/utils/generate_pq.cpp
++++ b/apps/utils/generate_pq.cpp
+@@ -14,26 +14,34 @@ bool generate_pq(const std::string &data_path, const std::string &index_prefix_p
+     std::string pq_pivots_path = index_prefix_path + "_pq_pivots.bin";
+     std::string pq_compressed_vectors_path = index_prefix_path + "_pq_compressed.bin";
+ 
+-    // generates random sample and sets it to train_data and updates train_size
+-    size_t train_size, train_dim;
+-    float *train_data;
+-    gen_random_slice<T>(data_path, sampling_rate, train_data, train_size, train_dim);
+-    std::cout << "For computing pivots, loaded sample data of size " << train_size << std::endl;
+-
+-    if (opq)
++    const std::string rotation_path = pq_pivots_path + "_rotation_matrix.bin";
++    const bool pivots_ready = file_exists(pq_pivots_path) && (!opq || file_exists(rotation_path));
++    if (!pivots_ready)
+     {
+-        diskann::generate_opq_pivots(train_data, train_size, (uint32_t)train_dim, (uint32_t)num_pq_centers,
+-                                     (uint32_t)num_pq_chunks, pq_pivots_path, true);
++        // generates random sample and sets it to train_data and updates train_size
++        size_t train_size, train_dim;
++        float *train_data;
++        gen_random_slice<T>(data_path, sampling_rate, train_data, train_size, train_dim);
++        std::cout << "For computing pivots, loaded sample data of size " << train_size << std::endl;
++
++        if (opq)
++        {
++            diskann::generate_opq_pivots(train_data, train_size, (uint32_t)train_dim, (uint32_t)num_pq_centers,
++                                         (uint32_t)num_pq_chunks, pq_pivots_path, false);
++        }
++        else
++        {
++            diskann::generate_pq_pivots(train_data, train_size, (uint32_t)train_dim, (uint32_t)num_pq_centers,
++                                        (uint32_t)num_pq_chunks, KMEANS_ITERS_FOR_PQ, pq_pivots_path, true);
++        }
++        delete[] train_data;
+     }
+     else
+     {
+-        diskann::generate_pq_pivots(train_data, train_size, (uint32_t)train_dim, (uint32_t)num_pq_centers,
+-                                    (uint32_t)num_pq_chunks, KMEANS_ITERS_FOR_PQ, pq_pivots_path);
++        std::cout << "Reusing existing routing pivots: " << pq_pivots_path << std::endl;
+     }
+     diskann::generate_pq_data_from_pivots<T>(data_path, (uint32_t)num_pq_centers, (uint32_t)num_pq_chunks,
+-                                             pq_pivots_path, pq_compressed_vectors_path, true);
+-
+-    delete[] train_data;
++                                             pq_pivots_path, pq_compressed_vectors_path, opq);
+ 
+     return 0;
+ }
+diff --git a/include/defaults.h b/include/defaults.h
+index ef1750fc..d1d333f0 100644
+--- a/include/defaults.h
++++ b/include/defaults.h
+@@ -22,7 +22,11 @@ const float GRAPH_SLACK_FACTOR = 1.3f;
+ // SSD Index related limits
+ const uint64_t MAX_GRAPH_DEGREE = 512;
+ const uint64_t SECTOR_LEN = 4096;
+-const uint64_t MAX_N_SECTOR_READS = 128;
++// The benchmark keeps up to 80 full-precision reorder candidates.  A 4096-D
++// float vector occupies four 4 KiB sectors, so its per-query reorder buffer
++// needs 320 sectors.  512 leaves headroom while adding only 2 MiB per search
++// thread.
++const uint64_t MAX_N_SECTOR_READS = 512;
+ 
+ // following constants should always be specified, but are useful as a
+ // sensible default at cli / python boundaries
+diff --git a/include/percentile_stats.h b/include/percentile_stats.h
+index 79325757..7a2d5b70 100644
+--- a/include/percentile_stats.h
++++ b/include/percentile_stats.h
+@@ -21,6 +21,7 @@ namespace diskann
+ struct QueryStats
+ {
+     float total_us = 0; // total time to process query in micros
++    float preprocess_us = 0; // method-specific PQ/OPQ rotation/centering and LUT setup
+     float io_us = 0;    // total time spent in IO
+     float cpu_us = 0;   // total time spent in CPU
+ 
+@@ -28,6 +29,8 @@ struct QueryStats
+     unsigned n_8k = 0;         // # of 8kB reads
+     unsigned n_12k = 0;        // # of 12kB reads
+     unsigned n_ios = 0;        // total # of IOs issued
++    unsigned n_reorder_ios = 0; // full-precision vectors read during final reranking
++    unsigned n_reorder_4k = 0;  // 4 KiB sectors read for full-precision reranking
+     unsigned read_size = 0;    // total # of bytes read
+     unsigned n_cmps_saved = 0; // # cmps saved
+     unsigned n_cmps = 0;       // # cmps
+diff --git a/include/pq_flash_index.h b/include/pq_flash_index.h
+index 07cff1d1..ebed332c 100644
+--- a/include/pq_flash_index.h
++++ b/include/pq_flash_index.h
+@@ -16,7 +16,9 @@
+ #include "tsl/robin_map.h"
+ #include "tsl/robin_set.h"
+ 
+-#define FULL_PRECISION_REORDER_MULTIPLIER 3
++// Benchmark variant: Recall@10 must rerank exactly 80 candidates so it is
++// directly comparable with the fixed-rerank@80 ADC-BQ experiment.
++#define FULL_PRECISION_REORDER_MULTIPLIER 8
+ 
+ namespace diskann
+ {
+@@ -158,6 +160,7 @@ template <typename T, typename LabelT = uint32_t> class PQFlashIndex
+     uint64_t _ndims_reorder_vecs = 0;
+     uint64_t _reorder_data_start_sector = 0;
+     uint64_t _nvecs_per_sector = 0;
++    uint64_t _reorder_sectors_per_vec = 1;
+ 
+     diskann::Metric metric = diskann::Metric::L2;
+ 
+diff --git a/src/disk_utils.cpp b/src/disk_utils.cpp
+index 22f1e98f..fed3d1b7 100644
+--- a/src/disk_utils.cpp
++++ b/src/disk_utils.cpp
+@@ -939,11 +939,24 @@ void create_disk_layout(const std::string base_file, const std::string mem_index
+                                                : npts_64 * DIV_ROUND_UP(max_node_len, defaults::SECTOR_LEN);
+     uint64_t n_reorder_sectors = 0;
+     uint64_t n_data_nodes_per_sector = 0;
++    uint64_t reorder_sectors_per_node = 0;
+ 
+     if (append_reorder_data)
+     {
+-        n_data_nodes_per_sector = defaults::SECTOR_LEN / (ndims_reorder_file * sizeof(float));
+-        n_reorder_sectors = ROUND_UP(npts_64, n_data_nodes_per_sector) / n_data_nodes_per_sector;
++        const uint64_t reorder_vec_len = ndims_reorder_file * sizeof(float);
++        reorder_sectors_per_node = DIV_ROUND_UP(reorder_vec_len, defaults::SECTOR_LEN);
++        if (reorder_sectors_per_node == 1)
++        {
++            n_data_nodes_per_sector = defaults::SECTOR_LEN / reorder_vec_len;
++            n_reorder_sectors = ROUND_UP(npts_64, n_data_nodes_per_sector) / n_data_nodes_per_sector;
++        }
++        else
++        {
++            // Store each large FP vector at its own sector-aligned location.
++            // The reader infers the number of sectors from the vector dimension.
++            n_data_nodes_per_sector = 1;
++            n_reorder_sectors = npts_64 * reorder_sectors_per_node;
++        }
+     }
+     uint64_t disk_index_file_size = (n_sectors + n_reorder_sectors + 1) * defaults::SECTOR_LEN;
+ 
+@@ -1069,27 +1082,42 @@ void create_disk_layout(const std::string base_file, const std::string mem_index
+ 
+         auto vec_len = ndims_reorder_file * sizeof(float);
+         std::unique_ptr<char[]> vec_buf = std::make_unique<char[]>(vec_len);
+-
+-        for (uint64_t sector = 0; sector < n_reorder_sectors; sector++)
++        if (reorder_sectors_per_node == 1)
+         {
+-            if (sector % 100000 == 0)
++            for (uint64_t sector = 0; sector < n_reorder_sectors; sector++)
+             {
+-                diskann::cout << "Reorder data Sector #" << sector << "written" << std::endl;
+-            }
++                if (sector % 100000 == 0)
++                {
++                    diskann::cout << "Reorder data Sector #" << sector << "written" << std::endl;
++                }
+ 
+-            memset(sector_buf.get(), 0, defaults::SECTOR_LEN);
++                memset(sector_buf.get(), 0, defaults::SECTOR_LEN);
+ 
+-            for (uint64_t sector_node_id = 0; sector_node_id < n_data_nodes_per_sector && sector_node_id < npts_64;
+-                 sector_node_id++)
+-            {
+-                memset(vec_buf.get(), 0, vec_len);
+-                reorder_data_reader.read(vec_buf.get(), vec_len);
++                for (uint64_t sector_node_id = 0;
++                     sector_node_id < n_data_nodes_per_sector && sector * n_data_nodes_per_sector + sector_node_id < npts_64;
++                     sector_node_id++)
++                {
++                    reorder_data_reader.read(vec_buf.get(), vec_len);
+ 
+-                // copy node buf into sector_node_buf
+-                memcpy(sector_buf.get() + (sector_node_id * vec_len), vec_buf.get(), vec_len);
++                    memcpy(sector_buf.get() + (sector_node_id * vec_len), vec_buf.get(), vec_len);
++                }
++                diskann_writer.write(sector_buf.get(), defaults::SECTOR_LEN);
++            }
++        }
++        else
++        {
++            const uint64_t padded_vec_len = reorder_sectors_per_node * defaults::SECTOR_LEN;
++            std::unique_ptr<char[]> reorder_buf = std::make_unique<char[]>(padded_vec_len);
++            for (uint64_t node_id = 0; node_id < npts_64; node_id++)
++            {
++                if (node_id % 100000 == 0)
++                {
++                    diskann::cout << "Reorder data vector #" << node_id << " written" << std::endl;
++                }
++                memset(reorder_buf.get(), 0, padded_vec_len);
++                reorder_data_reader.read(reorder_buf.get(), vec_len);
++                diskann_writer.write(reorder_buf.get(), padded_vec_len);
+             }
+-            // flush sector to disk
+-            diskann_writer.write(sector_buf.get(), defaults::SECTOR_LEN);
+         }
+     }
+     diskann_writer.close();
+diff --git a/src/pq_flash_index.cpp b/src/pq_flash_index.cpp
+index 9580537e..e5901a7e 100644
+--- a/src/pq_flash_index.cpp
++++ b/src/pq_flash_index.cpp
+@@ -20,10 +20,16 @@
+ #define READ_UNSIGNED(stream, val) stream.read((char *)&val, sizeof(unsigned))
+ 
+ // sector # beyond the end of graph where data for id is present for reordering
+-#define VECTOR_SECTOR_NO(id) (((uint64_t)(id)) / _nvecs_per_sector + _reorder_data_start_sector)
++#define VECTOR_SECTOR_NO(id)                                                                                          \
++    (_reorder_data_start_sector +                                                                                    \
++     (_reorder_sectors_per_vec > 1 ? ((uint64_t)(id)) * _reorder_sectors_per_vec                                    \
++                                   : ((uint64_t)(id)) / _nvecs_per_sector))
+ 
+ // sector # beyond the end of graph where data for id is present for reordering
+-#define VECTOR_SECTOR_OFFSET(id) ((((uint64_t)(id)) % _nvecs_per_sector) * _data_dim * sizeof(float))
++#define VECTOR_SECTOR_OFFSET(id)                                                                                      \
++    (_reorder_sectors_per_vec > 1                                                                                    \
++         ? 0                                                                                                         \
++         : ((((uint64_t)(id)) % _nvecs_per_sector) * _data_dim * sizeof(float)))
+ 
+ namespace diskann
+ {
+@@ -1083,6 +1089,8 @@ int PQFlashIndex<T, LabelT>::load_from_separate_paths(uint32_t num_threads, cons
+         READ_U64(index_metadata, this->_reorder_data_start_sector);
+         READ_U64(index_metadata, this->_ndims_reorder_vecs);
+         READ_U64(index_metadata, this->_nvecs_per_sector);
++        this->_reorder_sectors_per_vec =
++            DIV_ROUND_UP(this->_ndims_reorder_vecs * sizeof(float), defaults::SECTOR_LEN);
+     }
+ 
+     diskann::cout << "Disk-Index File Meta-data: ";
+@@ -1283,6 +1291,8 @@ void PQFlashIndex<T, LabelT>::cached_beam_search(const T *query1, const uint64_t
+     auto query_scratch = &(data->scratch);
+     auto pq_query_scratch = query_scratch->pq_scratch();
+ 
++    Timer preprocess_timer;
++
+     // reset query scratch
+     query_scratch->reset();
+ 
+@@ -1334,11 +1344,18 @@ void PQFlashIndex<T, LabelT>::cached_beam_search(const T *query1, const uint64_t
+     const uint64_t num_sectors_per_node =
+         _nnodes_per_sector > 0 ? 1 : DIV_ROUND_UP(_max_node_len, defaults::SECTOR_LEN);
+ 
++    // Method-specific query setup only. Common cosine normalization and query
++    // scratch reset are intentionally excluded so this is comparable with the
++    // standalone ADC-BQ/TurboQuant/RaBitQ preprocessing benchmark.
++    preprocess_timer.reset();
++
+     // query <-> PQ chunk centers distances
+     _pq_table.preprocess_query(query_rotated); // center the query and rotate if
+                                                // we have a rotation matrix
+     float *pq_dists = pq_query_scratch->aligned_pqtable_dist_scratch;
+     _pq_table.populate_chunk_distances(query_rotated, pq_dists);
++    if (stats != nullptr)
++        stats->preprocess_us = static_cast<float>(preprocess_timer.elapsed());
+ 
+     // query <-> neighbor list
+     float *dist_scratch = pq_query_scratch->aligned_dist_scratch;
+@@ -1464,7 +1481,12 @@ void PQFlashIndex<T, LabelT>::cached_beam_search(const T *query1, const uint64_t
+                                                 num_sectors_per_node * defaults::SECTOR_LEN, fnhood.second);
+                 if (stats != nullptr)
+                 {
+-                    stats->n_4k++;
++                    // One logical graph-node request can span multiple 4 KiB
++                    // sectors when full-precision coordinates are stored in
++                    // the node (classic DiskANN).  Count submitted sectors,
++                    // not merely requests, so high-dimensional classic and
++                    // disk-PQ layouts remain directly comparable.
++                    stats->n_4k += static_cast<unsigned>(num_sectors_per_node);
+                     stats->n_ios++;
+                 }
+                 num_ios++;
+@@ -1631,13 +1653,16 @@ void PQFlashIndex<T, LabelT>::cached_beam_search(const T *query1, const uint64_t
+         for (size_t i = 0; i < full_retset.size(); ++i)
+         {
+             // MULTISECTORFIX
++            const uint64_t reorder_read_bytes = _reorder_sectors_per_vec * defaults::SECTOR_LEN;
+             vec_read_reqs.emplace_back(VECTOR_SECTOR_NO(((size_t)full_retset[i].id)) * defaults::SECTOR_LEN,
+-                                       defaults::SECTOR_LEN, sector_scratch + i * defaults::SECTOR_LEN);
++                                       reorder_read_bytes, sector_scratch + i * reorder_read_bytes);
+ 
+             if (stats != nullptr)
+             {
+-                stats->n_4k++;
++                stats->n_4k += static_cast<unsigned>(_reorder_sectors_per_vec);
+                 stats->n_ios++;
++                stats->n_reorder_ios++;
++                stats->n_reorder_4k += static_cast<unsigned>(_reorder_sectors_per_vec);
+             }
+         }
+ 
+@@ -1656,7 +1681,8 @@ void PQFlashIndex<T, LabelT>::cached_beam_search(const T *query1, const uint64_t
+         {
+             auto id = full_retset[i].id;
+             // MULTISECTORFIX
+-            auto location = (sector_scratch + i * defaults::SECTOR_LEN) + VECTOR_SECTOR_OFFSET(id);
++            auto location =
++                (sector_scratch + i * _reorder_sectors_per_vec * defaults::SECTOR_LEN) + VECTOR_SECTOR_OFFSET(id);
+             full_retset[i].distance = _dist_cmp->compare(aligned_query_T, (T *)location, (uint32_t)this->_data_dim);
+         }
+ 

@@ -1,0 +1,5 @@
+exp/data_prep/prepare.py
+run_qwen1024_equal_dram_t1.py
+build_equal_memory_index_sizes.py
+summarize_equal_memory_bbq.py
+plot/regen.sh

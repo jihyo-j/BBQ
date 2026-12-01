@@ -1,0 +1,4 @@
+exp/data_prep/prepare.py
+run_msmarco_te3small1536_adcbq_colocation.py
+plot_msmarco_te3small1536_adcbq_colocation.py
+exp/fig19_colocation/plot/regen.sh
